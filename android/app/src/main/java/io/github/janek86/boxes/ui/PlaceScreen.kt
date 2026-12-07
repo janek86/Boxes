@@ -1,0 +1,314 @@
+package io.github.janek86.boxes.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import io.github.janek86.boxes.R
+import io.github.janek86.boxes.data.Household
+import io.github.janek86.boxes.data.Item
+import io.github.janek86.boxes.data.ItemPhoto
+import io.github.janek86.boxes.data.NewPlace
+import io.github.janek86.boxes.data.Place
+import io.github.janek86.boxes.data.PlaceChange
+import io.github.janek86.boxes.data.Repository
+import io.github.janek86.boxes.domain.pathTo
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+
+private val kinds = mapOf(
+    "room" to R.string.kind_room,
+    "furniture" to R.string.kind_furniture,
+    "box" to R.string.kind_box,
+    "other" to R.string.kind_other,
+)
+
+data class PlaceContent(
+    val path: List<Place>,
+    val children: List<Place>,
+    val items: List<Item>,
+    val photos: Map<String, ItemPhoto>,
+)
+
+class PlaceViewModel(
+    val repository: Repository,
+    val household: Household,
+    val placeId: String?,
+) : ActionViewModel() {
+    val content = combine(
+        repository.dao.places(household.id),
+        placeId?.let(repository.dao::itemsIn) ?: flowOf(emptyList()),
+        placeId?.let(repository.dao::photosIn) ?: flowOf(emptyList()),
+    ) { places, items, photos ->
+        PlaceContent(
+            path = places.pathTo(placeId),
+            children = places.filter { it.parentId == placeId },
+            items = items,
+            photos = photos.groupBy { it.itemId }.mapValues { it.value.first() },
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun add(id: String, name: String, kind: String, done: () -> Unit) = run {
+        repository.addPlace(NewPlace(id, household.id, placeId, name.trim(), kind))
+        done()
+    }
+
+    fun change(id: String, name: String, kind: String, done: () -> Unit) = run {
+        repository.changePlace(id, PlaceChange(name.trim(), kind))
+        done()
+    }
+
+    fun delete(id: String, done: () -> Unit) = run {
+        repository.deletePlace(id)
+        done()
+    }
+}
+
+private enum class PlaceDialog { Add, Edit, Delete }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlaceScreen(
+    model: PlaceViewModel,
+    home: HomeViewModel,
+    onBack: () -> Unit,
+    onOpenPlace: (String) -> Unit,
+    onOpenItem: (placeId: String, itemId: String?) -> Unit,
+) {
+    val content = model.content.collectAsStateWithLifecycle().value ?: return Loading()
+    val place = content.path.lastOrNull()
+    val gone = model.placeId != null && place == null
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    var dialog by rememberSaveable { mutableStateOf<PlaceDialog?>(null) }
+    fun open(which: PlaceDialog?) {
+        menuOpen = false
+        model.clearError()
+        dialog = which
+    }
+
+    // Opening a place retries a failed download, so the message goes away once internet is back.
+    LaunchedEffect(Unit) { if (home.error != null) home.sync() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(place?.name ?: model.household.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (content.path.size > 1) {
+                            Text(
+                                content.path.dropLast(1).joinToString(" › ") { it.name },
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.StartEllipsis,
+                            )
+                        }
+                    }
+                },
+                navigationIcon = { if (model.placeId != null) BackButton(onBack) },
+                actions = {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more))
+                        }
+                        DropdownMenu(menuOpen, { menuOpen = false }) {
+                            MenuItem(R.string.refresh) {
+                                menuOpen = false
+                                home.sync()
+                            }
+                            if (place != null) {
+                                MenuItem(R.string.edit_place) { open(PlaceDialog.Edit) }
+                                MenuItem(R.string.delete_place) { open(PlaceDialog.Delete) }
+                            }
+                            if (model.placeId == null) MenuItem(R.string.sign_out, home::signOut)
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            // The message sits here, not above the list: the list must not jump under a finger.
+            Column(Modifier.navigationBarsPadding().padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp)) {
+                ErrorText(home.error)
+                if (!gone) {
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton({ open(PlaceDialog.Add) }, Modifier.weight(1f)) {
+                            Text(stringResource(R.string.add_place))
+                        }
+                        if (place != null) {
+                            Button({ onOpenItem(place.id, null) }, Modifier.weight(1f)) {
+                                Text(stringResource(R.string.add_item))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        PullToRefreshBox(home.busy, home::sync, Modifier.fillMaxSize().padding(padding)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                if (gone) {
+                    item { Padded { Text(stringResource(R.string.place_gone)) } }
+                } else if (content.children.isEmpty() && content.items.isEmpty()) {
+                    item {
+                        Padded { Text(stringResource(if (place == null) R.string.empty_home else R.string.empty_place)) }
+                    }
+                }
+                if (content.children.isNotEmpty()) item { Header(R.string.places) }
+                items(content.children, key = { it.id }) { child ->
+                    ListItem(
+                        headlineContent = { Text(child.name) },
+                        supportingContent = { Text(stringResource(kinds[child.kind] ?: R.string.kind_other)) },
+                        modifier = Modifier.clickable { onOpenPlace(child.id) },
+                    )
+                }
+                if (content.items.isNotEmpty()) item { Header(R.string.items) }
+                items(content.items, key = { it.id }) { item ->
+                    ListItem(
+                        headlineContent = { Text(item.name) },
+                        supportingContent = if (item.quantity > 1) {
+                            { Text(stringResource(R.string.quantity_short, item.quantity)) }
+                        } else null,
+                        leadingContent = content.photos[item.id]?.let { photo ->
+                            { SavedPhoto(model.repository, photo, Modifier.size(56.dp)) }
+                        },
+                        modifier = Modifier.clickable { onOpenItem(item.placeId, item.id) },
+                    )
+                }
+            }
+        }
+    }
+
+    when (dialog) {
+        PlaceDialog.Add -> PlaceForm(R.string.add_place, "", "box", model, { open(null) }) { id, name, kind ->
+            model.add(id, name, kind) { dialog = null }
+        }
+        PlaceDialog.Edit -> if (place != null) {
+            PlaceForm(R.string.edit_place, place.name, place.kind, model, { open(null) }) { _, name, kind ->
+                model.change(place.id, name, kind) { dialog = null }
+            }
+        }
+        PlaceDialog.Delete -> if (place != null) {
+            ConfirmDelete(stringResource(R.string.delete_place_question, place.name), model, { open(null) }) {
+                model.delete(place.id) {
+                    dialog = null
+                    onBack()
+                }
+            }
+        }
+        null -> Unit
+    }
+}
+
+@Composable
+private fun PlaceForm(
+    title: Int,
+    initialName: String,
+    initialKind: String,
+    model: ActionViewModel,
+    onDismiss: () -> Unit,
+    onSave: (id: String, name: String, kind: String) -> Unit,
+) {
+    val id = rememberSaveable { newId() }
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var kind by rememberSaveable { mutableStateOf(initialKind) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    name, { name = it.take(100) },
+                    label = { Text(stringResource(R.string.name)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    kinds.forEach { (value, label) ->
+                        FilterChip(kind == value, { kind = value }, { Text(stringResource(label)) })
+                    }
+                }
+                ErrorText(model.error)
+            }
+        },
+        confirmButton = {
+            TextButton({ onSave(id, name, kind) }, enabled = !model.busy && name.isNotBlank()) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+fun ConfirmDelete(question: String, model: ActionViewModel, onDismiss: () -> Unit, onDelete: () -> Unit) =
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(question) },
+        text = { ErrorText(model.error) },
+        confirmButton = {
+            TextButton(onDelete, enabled = !model.busy) { Text(stringResource(R.string.delete)) }
+        },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+
+@Composable
+fun BackButton(onBack: () -> Unit) = IconButton(onBack) {
+    Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+}
+
+@Composable
+private fun MenuItem(label: Int, onClick: () -> Unit) =
+    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = onClick)
+
+@Composable
+private fun Header(text: Int) = Padded {
+    Text(stringResource(text), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
+private fun Padded(content: @Composable () -> Unit) = Box(Modifier.padding(16.dp, 12.dp)) { content() }
