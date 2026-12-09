@@ -66,6 +66,9 @@ import io.github.janek86.boxes.data.ItemPhoto
 import io.github.janek86.boxes.data.NewItem
 import io.github.janek86.boxes.data.Repository
 import io.github.janek86.boxes.domain.MAX_TAGS
+import io.github.janek86.boxes.domain.Status
+import io.github.janek86.boxes.domain.parsePrice
+import io.github.janek86.boxes.domain.priceText
 import io.github.janek86.boxes.domain.MAX_TAG_LENGTH
 import io.github.janek86.boxes.domain.cleanTag
 import io.github.janek86.boxes.domain.isbn13
@@ -165,6 +168,9 @@ fun ItemScreen(model: ItemViewModel, onClose: () -> Unit) {
     var tags by rememberSaveable { mutableStateOf(listOf<String>()) }
     var description by rememberSaveable { mutableStateOf("") }
     var quantity by rememberSaveable { mutableStateOf("1") }
+    var status by rememberSaveable { mutableStateOf(Status.KEEP) }
+    var price by rememberSaveable { mutableStateOf("") }
+    var lentTo by rememberSaveable { mutableStateOf("") }
     var photoId by rememberSaveable { mutableStateOf(newId()) }
     var photo by rememberSaveable { mutableStateOf<Uri?>(null) }
     var cameraTarget by rememberSaveable { mutableStateOf<Uri?>(null) }
@@ -183,6 +189,9 @@ fun ItemScreen(model: ItemViewModel, onClose: () -> Unit) {
             tags = item.tags
             description = item.description
             quantity = item.quantity.toString()
+            status = item.status
+            price = priceText(item.priceMinor)
+            lentTo = item.lentTo.orEmpty()
             loaded = true
         }
     }
@@ -226,7 +235,10 @@ fun ItemScreen(model: ItemViewModel, onClose: () -> Unit) {
 
     val isBook = category == Category.BOOK
     val count = quantity.toIntOrNull()?.takeIf { it > 0 }
-    val canSave = loaded && !model.busy && name.isNotBlank() && count != null
+    // An empty price is fine: not every item for sale has one yet.
+    val priceMinor = parsePrice(price)
+    val priceValid = !Status.hasPrice(status) || price.isBlank() || priceMinor != null
+    val canSave = loaded && !model.busy && name.isNotBlank() && count != null && priceValid
     fun save(done: () -> Unit) {
         val item = NewItem(
             id = id,
@@ -239,6 +251,9 @@ fun ItemScreen(model: ItemViewModel, onClose: () -> Unit) {
             author = author.trim().takeIf { isBook && it.isNotEmpty() },
             barcode = if (isBook) storedBarcode(barcode) else null,
             tags = tags,
+            status = status,
+            priceMinor = priceMinor.takeIf { Status.hasPrice(status) },
+            lentTo = lentTo.trim().takeIf { status == Status.LENT && it.isNotEmpty() },
         )
         model.save(item, photoId, photo, done)
     }
@@ -317,6 +332,7 @@ fun ItemScreen(model: ItemViewModel, onClose: () -> Unit) {
                 isError = count == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
+            StatusFields(status, { status = it }, price, { price = it }, priceValid, lentTo, { lentTo = it })
             val groups = clothesGroups()
             if (category == Category.CLOTHES) ClothesTags(groups, tags) { tags = tags.toggle(it) }
             // Ready-made tags are already shown as chips above; only the user's own are listed here.
@@ -335,7 +351,7 @@ fun ItemScreen(model: ItemViewModel, onClose: () -> Unit) {
             if (model.itemId == null) {
                 OutlinedButton({
                     save {
-                        // The kind stays: books are usually added one after another.
+                        // Kind and status stay: books, or things to sell, usually come one after another.
                         lastSaved = name.trim()
                         id = newId()
                         photoId = newId()
@@ -346,6 +362,8 @@ fun ItemScreen(model: ItemViewModel, onClose: () -> Unit) {
                         tags = emptyList()
                         description = ""
                         quantity = "1"
+                        price = ""
+                        lentTo = ""
                         model.showLookupMessage(null)
                     }
                 }, Modifier.fillMaxWidth(), enabled = canSave) { Text(stringResource(R.string.save_and_next)) }

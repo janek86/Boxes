@@ -28,7 +28,13 @@ data class SearchResult(val places: List<Place>, val items: List<Item>)
  * Items that contain every typed word (anywhere, also inside a word) and carry every chosen tag,
  * and places whose name contains every word. Name matches come first, then alphabetical order.
  */
-fun search(items: List<SearchableItem>, places: List<Place>, query: String, tags: Set<String>): SearchResult {
+fun search(
+    items: List<SearchableItem>,
+    places: List<Place>,
+    query: String,
+    tags: Set<String>,
+    includeFinished: Boolean = false,
+): SearchResult {
     val words = fold(query).split(' ').filter(String::isNotEmpty)
     val chosen = tags.map(::fold).toSet()
     if (words.isEmpty() && chosen.isEmpty()) return SearchResult(emptyList(), emptyList())
@@ -36,6 +42,7 @@ fun search(items: List<SearchableItem>, places: List<Place>, query: String, tags
     val isbn = isbn13(query)
 
     val foundItems = items
+        .filter { includeFinished || it.item.status !in Status.finished }
         .filter { it.tags.containsAll(chosen) }
         .filter { candidate -> words.all { it in candidate.text } || (isbn != null && candidate.item.barcode == isbn) }
         .sortedWith(

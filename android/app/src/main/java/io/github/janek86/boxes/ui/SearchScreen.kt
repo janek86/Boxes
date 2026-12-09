@@ -78,6 +78,8 @@ class SearchViewModel(val repository: Repository, householdId: String) : ViewMod
     var query by mutableStateOf("")
     var tags by mutableStateOf(setOf<String>())
         private set
+    /** Sold, given away and thrown out items are hidden unless asked for. */
+    var showFinished by mutableStateOf(false)
 
     fun toggleTag(tag: String) {
         tags = if (tag in tags) tags - tag else tags + tag
@@ -90,10 +92,10 @@ class SearchViewModel(val repository: Repository, householdId: String) : ViewMod
         items,
         repository.dao.places(householdId),
         repository.dao.photosOfHousehold(householdId),
-        snapshotFlow { query to tags },
-    ) { (items, searchable), places, photos, (query, tags) ->
+        snapshotFlow { Triple(query, tags, showFinished) },
+    ) { (items, searchable), places, photos, (query, tags, showFinished) ->
         SearchState(
-            result = search(searchable, places, query, tags),
+            result = search(searchable, places, query, tags, showFinished),
             paths = placePaths(places),
             photos = photos.groupBy { it.itemId }.mapValues { it.value.first() },
             // Chosen tags stay visible even when they are no longer among the most used.
@@ -163,14 +165,18 @@ fun SearchScreen(
                 )
             }
             if (state == null) return@Column Loading()
-            if (state.tags.isNotEmpty()) {
-                LazyRow(
-                    contentPadding = PaddingValues(16.dp, 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(state.tags, key = { it }) { tag ->
-                        FilterChip(tag in model.tags, { model.toggleTag(tag) }, { Text(tag) })
-                    }
+            LazyRow(
+                contentPadding = PaddingValues(16.dp, 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(key = "finished") {
+                    FilterChip(
+                        model.showFinished, { model.showFinished = !model.showFinished },
+                        { Text(stringResource(R.string.show_finished)) },
+                    )
+                }
+                items(state.tags, key = { "t$it" }) { tag ->
+                    FilterChip(tag in model.tags, { model.toggleTag(tag) }, { Text(tag) })
                 }
             }
             Results(model, state, onOpenPlace, onOpenItem)
@@ -197,7 +203,9 @@ private fun Results(
         items(places, key = { "p" + it.id }) { place -> PlaceHit(place, state.paths, onOpenPlace) }
         if (items.isNotEmpty()) item { Heading(stringResource(R.string.items_count, items.size)) }
         items(items, key = { "i" + it.id }) { item ->
-            ItemHit(model.repository, item, state.paths[item.placeId], state.photos[item.id], onOpenItem)
+            ItemRow(model.repository, item, state.photos[item.id], path = state.paths[item.placeId]) {
+                onOpenItem(item.placeId, item.id)
+            }
         }
     }
 }
@@ -205,33 +213,10 @@ private fun Results(
 @Composable
 private fun PlaceHit(place: Place, paths: Map<String, String>, onOpen: (String) -> Unit) = ListItem(
     headlineContent = { Text(place.name) },
-    supportingContent = place.parentId?.let(paths::get)?.let { path -> { PathText(path) } },
-    modifier = Modifier.clickable { onOpen(place.id) },
-)
-
-@Composable
-private fun ItemHit(
-    repository: Repository,
-    item: Item,
-    path: String?,
-    photo: ItemPhoto?,
-    onOpen: (placeId: String, itemId: String) -> Unit,
-) = ListItem(
-    headlineContent = { Text(item.name) },
-    supportingContent = {
-        Column {
-            path?.let { PathText(it) }
-            itemDetails(item)?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        }
+    supportingContent = place.parentId?.let(paths::get)?.let { path ->
+        { Text(path, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.StartEllipsis) }
     },
-    leadingContent = photo?.let { { SavedPhoto(repository, it, Modifier.size(56.dp)) } },
-    modifier = Modifier.clickable { onOpen(item.placeId, item.id) },
-)
-
-/** Where it is: shown first, since that is the answer to "where is it?". */
-@Composable
-private fun PathText(path: String) = Text(
-    path, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.StartEllipsis,
+    modifier = Modifier.clickable { onOpen(place.id) },
 )
 
 @Composable
