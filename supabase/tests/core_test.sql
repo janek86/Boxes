@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(25);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'ala@example.test'),
@@ -25,6 +25,18 @@ select lives_ok($$ insert into public.places (id, household_id, parent_id, name,
 select lives_ok($$ insert into public.items (id, household_id, place_id, name) values
   ('20000000-0000-0000-0000-000000000001', current_setting('t.home')::uuid,
    '10000000-0000-0000-0000-000000000002', 'Lampki') $$, 'member adds an item');
+select lives_ok($$ insert into public.items (id, household_id, place_id, name, category, author, barcode)
+  values ('20000000-0000-0000-0000-000000000002', current_setting('t.home')::uuid,
+   '10000000-0000-0000-0000-000000000002', 'Ostatnie życzenie', 'book', 'Andrzej Sapkowski',
+   '9788375780635') $$, 'member adds a book');
+select lives_ok($$ insert into public.items (id, household_id, place_id, name, category, tags)
+  values ('20000000-0000-0000-0000-000000000003', current_setting('t.home')::uuid,
+   '10000000-0000-0000-0000-000000000002', 'Kurtka', 'clothes', array['dla chłopca', 'rozmiar 128']) $$,
+  'member adds clothes with tags');
+select throws_ok($$ update public.items set tags = array[' ']
+  where id = '20000000-0000-0000-0000-000000000003' $$, '23514', null, 'empty tag is refused');
+select throws_ok($$ update public.items set category = 'car'
+  where id = '20000000-0000-0000-0000-000000000003' $$, '23514', null, 'unknown kind is refused');
 select lives_ok($$ insert into storage.objects (bucket_id, name)
   values ('photos', current_setting('t.home') || '/x/1.jpg') $$, 'member adds a photo');
 
@@ -65,7 +77,7 @@ select throws_ok($$ select public.create_invite(current_setting('t.home')::uuid)
 -- The stranger accepts an invitation
 select lives_ok($$ select public.accept_invite(lower(current_setting('t.code')), 'Bolek') $$,
   'invitation works');
-select is((select count(*)::int from public.items), 1, 'new member sees items');
+select is((select count(*)::int from public.items), 3, 'new member sees items');
 
 reset role;
 select isnt((select used_at from public.invites where code = current_setting('t.code')), null,

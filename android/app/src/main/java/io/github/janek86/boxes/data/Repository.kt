@@ -25,6 +25,7 @@ class Repository(
     private val client: SupabaseClient,
     val dao: BoxesDao,
     val photos: PhotoFiles,
+    val books: BookLookup,
 ) {
     private val syncLock = Mutex()
     val session = client.auth.sessionStatus
@@ -142,7 +143,7 @@ class Repository(
             dao.saveItems(listOf(row))
         }
         if (!inserted) {
-            val row = client.from("items").update(ItemChange(item.name, item.description, item.quantity)) {
+            val row = client.from("items").update(item.change()) {
                 select()
                 filter { eq("id", item.id) }
             }.decodeSingle<Item>()

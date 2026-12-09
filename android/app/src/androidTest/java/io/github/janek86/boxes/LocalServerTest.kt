@@ -111,12 +111,14 @@ class LocalServerTest {
         source.outputStream().use {
             Bitmap.createBitmap(3000, 2000, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
         }
-        val form = NewItem(item.id, home.id, box.id, item.name, "", 2)
+        val form = NewItem(item.id, home.id, box.id, item.name, "", 2, "clothes", null, null, listOf("rozmiar 128"))
         val photoId = UUID.randomUUID().toString()
         // Twice and as "new", like a retry after a lost reply.
         repeat(2) { repository.saveItem(form, isNew = true, photoId, Uri.fromFile(source)) }
 
-        assertEquals(2, dao.itemsIn(box.id).first().single().quantity)
+        val saved = dao.itemsIn(box.id).first().single()
+        assertEquals(2, saved.quantity)
+        assertEquals(listOf("rozmiar 128"), saved.tags)
         val photo = dao.photosOf(item.id).single()
         repository.photos.saved(photo.id).delete()
         assertTrue(repository.photoFile(photo).length() > 0)

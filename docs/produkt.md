@@ -18,6 +18,7 @@ Domownicy chowają rzeczy w pudełkach, kartonach i szafkach, a potem nie mogą 
 ### MVP dla rodziny
 - **Miejsca jako drzewo:** dom → pokój → szafa → karton → mniejsze pudełko. Każde ma nazwę, zdjęcie i kod QR.
 - **Szybkie dodawanie:** zdjęcie → nazwa → zapisz. Opcjonalnie ilość, opis i tagi. „Zapisz i dodaj następną” zostaje w tym samym pudełku.
+- **Rodzaje rzeczy:** zwykła rzecz, książka, ubranie. Książkę dodaje się skanem kodu kreskowego (ISBN): tytuł, autor, wydawca i rok przychodzą z Biblioteki Narodowej, Open Library lub Google Books. Ubranie ma tagi do zaznaczenia: dla kogo, rozmiar, stan, pora roku. Każda rzecz może mieć też własne tagi, z podpowiedziami tych już używanych w domu.
 - **Przenoszenie:** jedna rzecz, wiele zaznaczonych albo całe pudełko z zawartością. Cel wybiera się z listy lub skanując QR.
 - **Szukanie** po nazwie, opisie i tagach, bez wrażliwości na polskie znaki. Wynik pokazuje pełną ścieżkę, np. „Piwnica › Regał › Karton 7”.
 - **Status:** zostaje, do sprzedania (z ceną), do oddania, pożyczone (komu), sprzedane, oddane, wyrzucone. Osobna lista „Do sprzedania / oddania”.
@@ -32,7 +33,7 @@ Domownicy chowają rzeczy w pudełkach, kartonach i szafkach, a potem nie mogą 
 - link tylko do odczytu z listą „do oddania” dla znajomych
 - przypomnienia: zwrot pożyczonej rzeczy, koniec gwarancji, termin ważności
 - paragony, wartość rzeczy i raport PDF dla ubezpieczyciela
-- kod kreskowy, dodawanie głosem, eksport CSV, tryb przeprowadzki, rzeczy prywatne
+- kod kreskowy innych produktów (np. gry, płyty), dodawanie głosem, eksport CSV, tryb przeprowadzki, rzeczy prywatne
 
 ### Świadomie pomijamy
 Własny marketplace, czat i płatności między użytkownikami.
@@ -73,8 +74,8 @@ Płaci **jedna osoba za cały dom**. Podstawowe dzielenie się jest darmowe, bo 
 **Model danych:**
 - `households`, `household_members`, `invites`
 - `places`: drzewo przez `parent_id`, rodzaj, unikalny `qr_code`
-- `items`: `place_id`, nazwa, ilość, status, cena, komu pożyczone
-- `item_photos`, `tags`, `item_tags`, `activity_log`
+- `items`: `place_id`, nazwa, ilość, status, cena, komu pożyczone, rodzaj (`category`), autor, kod kreskowy, tagi (lista tekstów w `tags`)
+- `item_photos`, `activity_log`
 
 **Najważniejsze zasady:**
 - Każda tabela ma `household_id` i reguły RLS: dom widzą tylko jego członkowie. To samo dotyczy zdjęć w prywatnym magazynie.

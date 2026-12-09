@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pl">
     <string name="app_name">Boxes</string>
     <string name="email">E-mail</string>
     <string name="password">Hasło</string>
@@ -47,6 +47,30 @@
     <string name="pick_photo">Wybierz zdjęcie</string>
     <string name="photo">Zdjęcie</string>
     <string name="item_saved">Zapisano: %1$s</string>
+    <string name="category_other">Rzecz</string>
+    <string name="category_book">Książka</string>
+    <string name="category_clothes">Ubranie</string>
+    <string name="title">Tytuł</string>
+    <string name="author">Autor</string>
+    <string name="barcode">ISBN lub kod kreskowy</string>
+    <string name="scan_barcode">Skanuj kod kreskowy</string>
+    <string name="find_book">Szukaj</string>
+    <string name="finding_book">Szukam książki…</string>
+    <string name="book_found">Uzupełniono dane z katalogu. Sprawdź je przed zapisem.</string>
+    <string name="book_not_isbn">To nie jest numer ISBN. Wpisz dane ręcznie.</string>
+    <string name="book_not_found">Nie znaleziono tej książki w katalogach. Wpisz dane ręcznie.</string>
+    <string name="book_offline">Bez internetu nie da się pobrać danych książki.</string>
+    <string name="scan_failed">Nie udało się uruchomić skanera. Wpisz kod ręcznie.</string>
+    <string name="tags">Tagi</string>
+    <string name="new_tag">Nowy tag</string>
+    <string name="add">Dodaj</string>
+    <string name="remove_tag">Usuń tag %1$s</string>
+    <string name="tags_for">Dla kogo</string>
+    <string name="tags_size">Rozmiar</string>
+    <string name="tags_kid_size">Rozmiar dziecięcy</string>
+    <string name="tags_condition">Stan</string>
+    <string name="tags_season">Pora roku</string>
+    <string name="size_tag">rozmiar %1$s</string>
     <string name="error_offline">Brak połączenia z serwerem. Zmiany można zapisać tylko z internetem.</string>
     <string name="error_credentials">Nieprawidłowy e-mail lub hasło.</string>
     <string name="error_user_exists">Konto z tym adresem już istnieje.</string>

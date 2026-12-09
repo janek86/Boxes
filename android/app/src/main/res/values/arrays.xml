@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ready-made clothes tags. They are saved as text, so changing one here does not rename it on saved items. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="pl">
+    <string-array name="clothes_for_kids">
+        <item>dziecięce</item>
+        <item>niemowlęce</item>
+        <item>dla chłopca</item>
+        <item>dla dziewczynki</item>
+    </string-array>
+    <string-array name="clothes_for_adults">
+        <item>damskie</item>
+        <item>męskie</item>
+        <item>unisex</item>
+    </string-array>
+    <string-array name="clothes_sizes" translatable="false">
+        <item>XS</item>
+        <item>S</item>
+        <item>M</item>
+        <item>L</item>
+        <item>XL</item>
+        <item>XXL</item>
+    </string-array>
+    <string-array name="clothes_kid_sizes" translatable="false">
+        <item>56</item>
+        <item>62</item>
+        <item>68</item>
+        <item>74</item>
+        <item>80</item>
+        <item>86</item>
+        <item>92</item>
+        <item>98</item>
+        <item>104</item>
+        <item>110</item>
+        <item>116</item>
+        <item>122</item>
+        <item>128</item>
+        <item>134</item>
+        <item>140</item>
+        <item>146</item>
+        <item>152</item>
+        <item>158</item>
+        <item>164</item>
+    </string-array>
+    <string-array name="clothes_condition">
+        <item>nowe z metką</item>
+        <item>jak nowe</item>
+        <item>dobry stan</item>
+        <item>ślady użycia</item>
+        <item>do naprawy</item>
+    </string-array>
+    <string-array name="clothes_season">
+        <item>zimowe</item>
+        <item>letnie</item>
+        <item>przejściowe</item>
+    </string-array>
+</resources>

@@ -210,9 +210,9 @@ fun PlaceScreen(
                 items(content.items, key = { it.id }) { item ->
                     ListItem(
                         headlineContent = { Text(item.name) },
-                        supportingContent = if (item.quantity > 1) {
-                            { Text(stringResource(R.string.quantity_short, item.quantity)) }
-                        } else null,
+                        supportingContent = itemDetails(item)?.let { details ->
+                            { Text(details, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                        },
                         leadingContent = content.photos[item.id]?.let { photo ->
                             { SavedPhoto(model.repository, photo, Modifier.size(56.dp)) }
                         },
@@ -299,6 +299,14 @@ fun ConfirmDelete(question: String, model: ActionViewModel, onDismiss: () -> Uni
 @Composable
 fun BackButton(onBack: () -> Unit) = IconButton(onBack) {
     Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+}
+
+/** Author, quantity and tags under the item's name; null when there is nothing to say. */
+@Composable
+private fun itemDetails(item: Item): String? {
+    val quantity = if (item.quantity > 1) stringResource(R.string.quantity_short, item.quantity) else null
+    return listOfNotNull(item.author, quantity, item.tags.joinToString(", ").ifEmpty { null })
+        .joinToString(" · ").ifEmpty { null }
 }
 
 @Composable

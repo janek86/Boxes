@@ -5,8 +5,16 @@ import androidx.room.Database
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.TypeConverter
+import androidx.room.TypeConverters
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.Json
+
+class Converters {
+    @TypeConverter fun fromList(list: List<String>): String = Json.encodeToString(list)
+    @TypeConverter fun toList(text: String): List<String> = Json.decodeFromString(text)
+}
 
 @Dao
 interface BoxesDao {
@@ -21,6 +29,12 @@ interface BoxesDao {
 
     @Query("SELECT * FROM items WHERE id = :id AND deletedAt IS NULL")
     suspend fun item(id: String): Item?
+
+    /** Tags of every item, to suggest the ones the household already uses. */
+    @Query("SELECT tags FROM items WHERE householdId = :householdId AND deletedAt IS NULL AND tags != '[]'")
+    suspend fun tagListsIn(householdId: String): List<String>
+
+    suspend fun tagsIn(householdId: String): List<List<String>> = tagListsIn(householdId).map(Converters()::toList)
 
     @Query(
         "SELECT p.* FROM item_photos p JOIN items i ON i.id = p.itemId " +
@@ -66,8 +80,9 @@ interface BoxesDao {
 
 @Database(
     entities = [Household::class, Place::class, Item::class, ItemPhoto::class, SyncState::class],
-    version = 1,
+    version = 2,
 )
+@TypeConverters(Converters::class)
 abstract class BoxesDb : RoomDatabase() {
     abstract fun dao(): BoxesDao
 }

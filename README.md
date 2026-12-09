@@ -33,5 +33,10 @@ export JAVA_HOME=/opt/android-studio/jbr   # jeśli systemowa Java nie ma kompil
 ./gradlew connectedDebugAndroidTest        # cała ścieżka; wymaga serwera i emulatora z włączonym ekranem
 ```
 
+Po pobraniu nowych migracji z gita: `npx supabase@3.5.0 migration up` (bez kasowania danych).
+
+Skaner kodów kreskowych korzysta z usług Google Play, więc na emulatorze potrzebny jest obraz „Google Play”.
+Bez nich ISBN można wpisać ręcznie.
+
 Test na emulatorze wylogowuje z aplikacji i zostawia konta testowe w lokalnej bazie.
 Czyści ją `npx supabase@3.5.0 db reset`.

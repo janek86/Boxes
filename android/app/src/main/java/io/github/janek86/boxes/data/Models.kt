@@ -46,9 +46,20 @@ data class Item(
     @SerialName("price_minor") val priceMinor: Long?,
     val currency: String,
     @SerialName("lent_to") val lentTo: String?,
+    val category: String,
+    val author: String?,
+    val barcode: String?,
+    val tags: List<String>,
     @SerialName("updated_at") override val updatedAt: String,
     @SerialName("deleted_at") val deletedAt: String?,
 ) : SyncedRow
+
+/** Item kinds as the server names them. */
+object Category {
+    const val OTHER = "other"
+    const val BOOK = "book"
+    const val CLOTHES = "clothes"
+}
 
 @Serializable
 @Entity(tableName = "item_photos", indices = [Index("householdId"), Index("itemId")])
@@ -88,10 +99,24 @@ data class NewItem(
     val name: String,
     val description: String,
     val quantity: Int,
-)
+    val category: String,
+    val author: String?,
+    val barcode: String?,
+    val tags: List<String>,
+) {
+    fun change() = ItemChange(name, description, quantity, category, author, barcode, tags)
+}
 
 @Serializable
-data class ItemChange(val name: String, val description: String, val quantity: Int)
+data class ItemChange(
+    val name: String,
+    val description: String,
+    val quantity: Int,
+    val category: String,
+    val author: String?,
+    val barcode: String?,
+    val tags: List<String>,
+)
 
 @Serializable
 data class NewPhoto(
