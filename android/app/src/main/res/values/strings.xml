@@ -71,6 +71,14 @@
     <string name="tags_condition">Stan</string>
     <string name="tags_season">Pora roku</string>
     <string name="size_tag">rozmiar %1$s</string>
+    <string name="search">Szukaj</string>
+    <string name="search_hint">Nazwa, autor, tag, ISBN…</string>
+    <string name="search_intro">Wpisz, czego szukasz, albo wybierz tagi. Polskie znaki nie są potrzebne, a szukanie działa też bez internetu.</string>
+    <string name="search_nothing">Nic nie znaleziono.</string>
+    <string name="scan_code">Skanuj</string>
+    <string name="clear">Wyczyść</string>
+    <string name="places_count">Miejsca (%1$d)</string>
+    <string name="items_count">Rzeczy (%1$d)</string>
     <string name="error_offline">Brak połączenia z serwerem. Zmiany można zapisać tylko z internetem.</string>
     <string name="error_credentials">Nieprawidłowy e-mail lub hasło.</string>
     <string name="error_user_exists">Konto z tym adresem już istnieje.</string>

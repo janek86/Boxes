@@ -118,6 +118,7 @@ fun PlaceScreen(
     onBack: () -> Unit,
     onOpenPlace: (String) -> Unit,
     onOpenItem: (placeId: String, itemId: String?) -> Unit,
+    onSearch: () -> Unit,
 ) {
     val content = model.content.collectAsStateWithLifecycle().value ?: return Loading()
     val place = content.path.lastOrNull()
@@ -151,6 +152,7 @@ fun PlaceScreen(
                 },
                 navigationIcon = { if (model.placeId != null) BackButton(onBack) },
                 actions = {
+                    IconButton(onSearch) { Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search)) }
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
                             Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more))
@@ -303,7 +305,7 @@ fun BackButton(onBack: () -> Unit) = IconButton(onBack) {
 
 /** Author, quantity and tags under the item's name; null when there is nothing to say. */
 @Composable
-private fun itemDetails(item: Item): String? {
+fun itemDetails(item: Item): String? {
     val quantity = if (item.quantity > 1) stringResource(R.string.quantity_short, item.quantity) else null
     return listOfNotNull(item.author, quantity, item.tags.joinToString(", ").ifEmpty { null })
         .joinToString(" · ").ifEmpty { null }

@@ -41,6 +41,9 @@ data class PlaceRoute(val placeId: String? = null)
 @Serializable
 data class ItemRoute(val placeId: String, val itemId: String? = null)
 
+@Serializable
+data object SearchRoute
+
 class HomeViewModel(private val repository: Repository) : ActionViewModel() {
     val session = repository.session
     val households = repository.dao.households()
@@ -104,6 +107,15 @@ private fun Screens(repository: Repository, home: HomeViewModel, household: Hous
             PlaceScreen(
                 model = viewModel { PlaceViewModel(repository, household, placeId) },
                 home = home,
+                onBack = { nav.popBackStack() },
+                onOpenPlace = { nav.navigate(PlaceRoute(it)) },
+                onOpenItem = { place, item -> nav.navigate(ItemRoute(place, item)) },
+                onSearch = { nav.navigate(SearchRoute) },
+            )
+        }
+        composable<SearchRoute> {
+            SearchScreen(
+                model = viewModel { SearchViewModel(repository, household.id) },
                 onBack = { nav.popBackStack() },
                 onOpenPlace = { nav.navigate(PlaceRoute(it)) },
                 onOpenItem = { place, item -> nav.navigate(ItemRoute(place, item)) },
