@@ -67,6 +67,7 @@ import io.github.janek86.boxes.data.NewItem
 import io.github.janek86.boxes.data.Repository
 import io.github.janek86.boxes.domain.MAX_TAGS
 import io.github.janek86.boxes.domain.Status
+import io.github.janek86.boxes.domain.placePaths
 import io.github.janek86.boxes.domain.parsePrice
 import io.github.janek86.boxes.domain.priceText
 import io.github.janek86.boxes.domain.MAX_TAG_LENGTH
@@ -78,7 +79,10 @@ import io.github.janek86.boxes.domain.withTag
 import io.github.janek86.boxes.domain.withoutTag
 import java.io.File
 import java.util.UUID
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 fun newId(): String = UUID.randomUUID().toString()
@@ -103,6 +107,21 @@ class ItemViewModel(
     /** A book found in a catalogue, waiting to be copied into the form. */
     var found by mutableStateOf<BookInfo?>(null)
         private set
+
+    val places = repository.dao.places(householdId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** Where the item is now; changes when it is moved from this screen. */
+    var currentPlace by mutableStateOf(placeId)
+        private set
+    var moved by mutableStateOf(false)
+        private set
+
+    fun move(target: String, done: () -> Unit) = run {
+        repository.moveItems(listOf(requireNotNull(itemId)), target)
+        currentPlace = target
+        moved = true
+        done()
+    }
 
     suspend fun load(): Pair<Item?, ItemPhoto?> = itemId
         ?.let { repository.dao.item(it) to repository.dao.photosOf(it).firstOrNull() }
@@ -176,6 +195,8 @@ fun ItemScreen(model: ItemViewModel, onClose: () -> Unit) {
     var cameraTarget by rememberSaveable { mutableStateOf<Uri?>(null) }
     var lastSaved by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var moveOpen by rememberSaveable { mutableStateOf(false) }
+    val places by model.places.collectAsStateWithLifecycle()
     val savedPhoto by produceState<ItemPhoto?>(null) { value = model.load().second }
     val usedTags by produceState(emptyList<List<String>>(), lastSaved) { value = model.usedTags() }
 
@@ -267,6 +288,10 @@ fun ItemScreen(model: ItemViewModel, onClose: () -> Unit) {
                     if (model.itemId != null) {
                         TextButton({
                             model.clearError()
+                            moveOpen = true
+                        }, enabled = loaded) { Text(stringResource(R.string.move)) }
+                        TextButton({
+                            model.clearError()
                             confirmDelete = true
                         }) { Text(stringResource(R.string.delete)) }
                     }
@@ -280,6 +305,10 @@ fun ItemScreen(model: ItemViewModel, onClose: () -> Unit) {
         ) {
             lastSaved?.let {
                 Text(stringResource(R.string.item_saved, it), color = MaterialTheme.colorScheme.primary)
+            }
+            if (model.moved) {
+                val path = remember(places, model.currentPlace) { placePaths(places)[model.currentPlace] }
+                path?.let { Text(stringResource(R.string.moved_to, it), color = MaterialTheme.colorScheme.primary) }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 categories.forEach { (value, label) ->
@@ -368,6 +397,12 @@ fun ItemScreen(model: ItemViewModel, onClose: () -> Unit) {
                     }
                 }, Modifier.fillMaxWidth(), enabled = canSave) { Text(stringResource(R.string.save_and_next)) }
             }
+        }
+    }
+
+    if (moveOpen) {
+        MoveDialog(places, moving = null, current = model.currentPlace, allowTop = false, model, { moveOpen = false }) {
+            target -> target?.let { model.move(it) { moveOpen = false } }
         }
     }
 
