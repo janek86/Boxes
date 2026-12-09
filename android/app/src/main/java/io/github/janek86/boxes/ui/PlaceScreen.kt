@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -54,6 +55,7 @@ import io.github.janek86.boxes.data.NewPlace
 import io.github.janek86.boxes.data.Place
 import io.github.janek86.boxes.data.PlaceChange
 import io.github.janek86.boxes.data.Repository
+import io.github.janek86.boxes.domain.Status
 import io.github.janek86.boxes.domain.pathTo
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -71,6 +73,8 @@ data class PlaceContent(
     val path: List<Place>,
     val children: List<Place>,
     val items: List<Item>,
+    /** Sold, given away or thrown out: no longer here, but still in the catalogue. */
+    val finished: List<Item>,
     val photos: Map<String, ItemPhoto>,
 )
 
@@ -87,7 +91,8 @@ class PlaceViewModel(
         PlaceContent(
             path = places.pathTo(placeId),
             children = places.filter { it.parentId == placeId },
-            items = items,
+            items = items.filterNot { it.status in Status.finished },
+            finished = items.filter { it.status in Status.finished },
             photos = photos.groupBy { it.itemId }.mapValues { it.value.first() },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -118,11 +123,14 @@ fun PlaceScreen(
     onBack: () -> Unit,
     onOpenPlace: (String) -> Unit,
     onOpenItem: (placeId: String, itemId: String?) -> Unit,
+    onSearch: () -> Unit,
+    onOpenLists: () -> Unit,
 ) {
     val content = model.content.collectAsStateWithLifecycle().value ?: return Loading()
     val place = content.path.lastOrNull()
     val gone = model.placeId != null && place == null
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    var showFinished by rememberSaveable { mutableStateOf(false) }
     var dialog by rememberSaveable { mutableStateOf<PlaceDialog?>(null) }
     fun open(which: PlaceDialog?) {
         menuOpen = false
@@ -151,6 +159,7 @@ fun PlaceScreen(
                 },
                 navigationIcon = { if (model.placeId != null) BackButton(onBack) },
                 actions = {
+                    IconButton(onSearch) { Icon(painterResource(R.drawable.ic_search), stringResource(R.string.search)) }
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
                             Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more))
@@ -159,6 +168,10 @@ fun PlaceScreen(
                             MenuItem(R.string.refresh) {
                                 menuOpen = false
                                 home.sync()
+                            }
+                            MenuItem(R.string.status_lists) {
+                                menuOpen = false
+                                onOpenLists()
                             }
                             if (place != null) {
                                 MenuItem(R.string.edit_place) { open(PlaceDialog.Edit) }
@@ -208,16 +221,22 @@ fun PlaceScreen(
                 }
                 if (content.items.isNotEmpty()) item { Header(R.string.items) }
                 items(content.items, key = { it.id }) { item ->
-                    ListItem(
-                        headlineContent = { Text(item.name) },
-                        supportingContent = itemDetails(item)?.let { details ->
-                            { Text(details, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                        },
-                        leadingContent = content.photos[item.id]?.let { photo ->
-                            { SavedPhoto(model.repository, photo, Modifier.size(56.dp)) }
-                        },
-                        modifier = Modifier.clickable { onOpenItem(item.placeId, item.id) },
-                    )
+                    ItemRow(model.repository, item, content.photos[item.id]) { onOpenItem(item.placeId, item.id) }
+                }
+                // Folded away, but visible: otherwise a box that looks empty could not be deleted.
+                if (content.finished.isNotEmpty()) {
+                    item {
+                        TextButton({ showFinished = !showFinished }, Modifier.padding(8.dp, 0.dp)) {
+                            Text(stringResource(R.string.finished_items, content.finished.size))
+                        }
+                    }
+                }
+                if (showFinished) {
+                    items(content.finished, key = { it.id }) { item ->
+                        ItemRow(model.repository, item, content.photos[item.id], Modifier.alpha(0.6f)) {
+                            onOpenItem(item.placeId, item.id)
+                        }
+                    }
                 }
             }
         }
@@ -301,13 +320,29 @@ fun BackButton(onBack: () -> Unit) = IconButton(onBack) {
     Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
 }
 
-/** Author, quantity and tags under the item's name; null when there is nothing to say. */
+/** One item in a list: photo, name and what is worth knowing about it. */
 @Composable
-private fun itemDetails(item: Item): String? {
-    val quantity = if (item.quantity > 1) stringResource(R.string.quantity_short, item.quantity) else null
-    return listOfNotNull(item.author, quantity, item.tags.joinToString(", ").ifEmpty { null })
-        .joinToString(" · ").ifEmpty { null }
-}
+fun ItemRow(
+    repository: Repository,
+    item: Item,
+    photo: ItemPhoto?,
+    modifier: Modifier = Modifier,
+    path: String? = null,
+    onClick: () -> Unit,
+) = ListItem(
+    headlineContent = { Text(item.name) },
+    supportingContent = {
+        Column {
+            // Where it is comes first: that is the answer to "where is it?".
+            path?.let {
+                Text(it, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.StartEllipsis)
+            }
+            itemDetails(item)?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+    },
+    leadingContent = photo?.let { { SavedPhoto(repository, it, Modifier.size(56.dp)) } },
+    modifier = modifier.clickable(onClick = onClick),
+)
 
 @Composable
 private fun MenuItem(label: Int, onClick: () -> Unit) =

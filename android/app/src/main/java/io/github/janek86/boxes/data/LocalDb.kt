@@ -27,6 +27,12 @@ interface BoxesDao {
     @Query("SELECT * FROM items WHERE placeId = :placeId AND deletedAt IS NULL ORDER BY name COLLATE LOCALIZED")
     fun itemsIn(placeId: String): Flow<List<Item>>
 
+    @Query("SELECT * FROM items WHERE householdId = :householdId AND deletedAt IS NULL")
+    fun itemsOfHousehold(householdId: String): Flow<List<Item>>
+
+    @Query("SELECT * FROM item_photos WHERE householdId = :householdId AND deletedAt IS NULL ORDER BY position, updatedAt DESC")
+    fun photosOfHousehold(householdId: String): Flow<List<ItemPhoto>>
+
     @Query("SELECT * FROM items WHERE id = :id AND deletedAt IS NULL")
     suspend fun item(id: String): Item?
 

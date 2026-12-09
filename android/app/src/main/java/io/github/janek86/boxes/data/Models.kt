@@ -103,8 +103,12 @@ data class NewItem(
     val author: String?,
     val barcode: String?,
     val tags: List<String>,
+    val status: String,
+    @SerialName("price_minor") val priceMinor: Long?,
+    @SerialName("lent_to") val lentTo: String?,
 ) {
-    fun change() = ItemChange(name, description, quantity, category, author, barcode, tags)
+    fun change() =
+        ItemChange(name, description, quantity, category, author, barcode, tags, status, priceMinor, lentTo)
 }
 
 @Serializable
@@ -116,6 +120,9 @@ data class ItemChange(
     val author: String?,
     val barcode: String?,
     val tags: List<String>,
+    val status: String,
+    @SerialName("price_minor") val priceMinor: Long?,
+    @SerialName("lent_to") val lentTo: String?,
 )
 
 @Serializable
