@@ -32,6 +32,9 @@ android {
         val key = local.getProperty("supabase.key", "missing-key")
         buildConfigField("String", "SUPABASE_URL", "\"$url\"")
         buildConfigField("String", "SUPABASE_KEY", "\"$key\"")
+        // Printed in the QR labels on boxes. A working domain while the app is designed:
+        // labels printed with it must be replaced if it changes (see docs/produkt.md).
+        buildConfigField("String", "BOX_LINK_HOST", "\"boxes.atsorin.com\"")
     }
 
     buildFeatures {

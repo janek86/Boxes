@@ -82,7 +82,8 @@ Płaci **jedna osoba za cały dom**. Podstawowe dzielenie się jest darmowe, bo 
 - Przenoszenie i zaproszenia to funkcje w bazie (`move_items`, `move_place`, `create_invite`, `accept_invite`). `move_place` nie pozwala włożyć pudełka do niego samego, a wpis do historii powstaje w tej samej transakcji.
 - Usuwanie jest miękkie (`deleted_at`). Telefon pobiera zmiany po `updated_at` i zapisuje w Room, a ekrany czytają tylko z Room.
 - Zdjęcia są zmniejszane w telefonie przed wysłaniem. Miniatury trafiają do pamięci offline.
-- QR zawiera adres `https://<domena>/b/<losowy-kod>`. **Domenę trzeba wybrać przed drukiem etykiet**, bo potem zmiana oznacza ponowne naklejanie.
+- QR zawiera adres `https://boxes.atsorin.com/b/<losowy-kod>` (pole `BOX_LINK_HOST` w `android/app/build.gradle.kts`). To **domena robocza** na czas projektowania. Jeśli docelowa będzie inna, etykiety wydrukowane z roboczą trzeba nakleić ponownie, dlatego przed testem w domu (etap 4) decydujemy, czy zostaje. Skaner w aplikacji rozpoznaje też sam kod bez adresu.
+- Subdomena nie jest jeszcze ustawiona. Do etapu 3 potrzebne są: rekord DNS, HTTPS, plik `https://boxes.atsorin.com/.well-known/assetlinks.json` z odciskiem SHA-256 klucza podpisującego aplikację (debug i wydanie), żeby Android otwierał link od razu w aplikacji, oraz prosta strona pod `/b/*` dla telefonów bez aplikacji. Wystarczy darmowy hosting statyczny, np. GitHub Pages lub Cloudflare Pages. Do tego czasu skan etykiety działa tylko w skanerze aplikacji.
 - Logowanie w testach: e-mail i hasło. Przed publikacją dochodzą Google, Apple i reset hasła mailem.
 
 ## 4. Plan pracy
