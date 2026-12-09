@@ -1,6 +1,8 @@
 package io.github.janek86.boxes.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -70,6 +73,8 @@ private val kinds = mapOf(
 )
 
 data class PlaceContent(
+    /** Every place of the household, for choosing where to move things. */
+    val all: List<Place>,
     val path: List<Place>,
     val children: List<Place>,
     val items: List<Item>,
@@ -89,6 +94,7 @@ class PlaceViewModel(
         placeId?.let(repository.dao::photosIn) ?: flowOf(emptyList()),
     ) { places, items, photos ->
         PlaceContent(
+            all = places,
             path = places.pathTo(placeId),
             children = places.filter { it.parentId == placeId },
             items = items.filterNot { it.status in Status.finished },
@@ -111,9 +117,20 @@ class PlaceViewModel(
         repository.deletePlace(id)
         done()
     }
+
+    fun moveItems(ids: List<String>, target: String, done: () -> Unit) = run {
+        repository.moveItems(ids, target)
+        done()
+    }
+
+    /** This place, with everything inside, into [target]; null is the top of the house. */
+    fun movePlace(target: String?, done: () -> Unit) = run {
+        repository.movePlace(requireNotNull(placeId), target)
+        done()
+    }
 }
 
-private enum class PlaceDialog { Add, Edit, Delete }
+private enum class PlaceDialog { Add, Edit, Delete, MoveItems, MovePlace }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,13 +154,30 @@ fun PlaceScreen(
         model.clearError()
         dialog = which
     }
+    // Items picked for moving together. Ids of items that left this place no longer count.
+    var picked by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val selected = content.items.map { it.id }.filter { it in picked }
+    val selecting = selected.isNotEmpty()
+    fun toggle(id: String) {
+        picked = if (id in selected) selected - id else selected + id
+    }
+    BackHandler(selecting) { picked = emptyList() }
 
     // Opening a place retries a failed download, so the message goes away once internet is back.
     LaunchedEffect(Unit) { if (home.error != null) home.sync() }
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (selecting) {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.selected_count, selected.size)) },
+                    navigationIcon = {
+                        IconButton({ picked = emptyList() }) {
+                            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.cancel_selection))
+                        }
+                    },
+                )
+            } else TopAppBar(
                 title = {
                     Column {
                         Text(place?.name ?: model.household.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -175,6 +209,7 @@ fun PlaceScreen(
                             }
                             if (place != null) {
                                 MenuItem(R.string.edit_place) { open(PlaceDialog.Edit) }
+                                MenuItem(R.string.move_place) { open(PlaceDialog.MovePlace) }
                                 MenuItem(R.string.delete_place) { open(PlaceDialog.Delete) }
                             }
                             if (model.placeId == null) MenuItem(R.string.sign_out, home::signOut)
@@ -187,7 +222,11 @@ fun PlaceScreen(
             // The message sits here, not above the list: the list must not jump under a finger.
             Column(Modifier.navigationBarsPadding().padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp)) {
                 ErrorText(home.error)
-                if (!gone) {
+                if (selecting) {
+                    Button({ open(PlaceDialog.MoveItems) }, Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.move_count, selected.size))
+                    }
+                } else if (!gone) {
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
                         OutlinedButton({ open(PlaceDialog.Add) }, Modifier.weight(1f)) {
                             Text(stringResource(R.string.add_place))
@@ -220,8 +259,22 @@ fun PlaceScreen(
                     )
                 }
                 if (content.items.isNotEmpty()) item { Header(R.string.items) }
+                if (content.items.size > 1 && !selecting) {
+                    item {
+                        Text(
+                            stringResource(R.string.select_hint), Modifier.padding(16.dp, 0.dp, 16.dp, 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
                 items(content.items, key = { it.id }) { item ->
-                    ItemRow(model.repository, item, content.photos[item.id]) { onOpenItem(item.placeId, item.id) }
+                    ItemRow(
+                        model.repository, item, content.photos[item.id],
+                        selected = if (selecting) item.id in selected else null,
+                        onLongClick = { toggle(item.id) },
+                    ) {
+                        if (selecting) toggle(item.id) else onOpenItem(item.placeId, item.id)
+                    }
                 }
                 // Folded away, but visible: otherwise a box that looks empty could not be deleted.
                 if (content.finished.isNotEmpty()) {
@@ -257,6 +310,21 @@ fun PlaceScreen(
                     dialog = null
                     onBack()
                 }
+            }
+        }
+        PlaceDialog.MoveItems -> MoveDialog(
+            content.all, moving = null, current = model.placeId, allowTop = false, model, { open(null) },
+        ) { target ->
+            target?.let {
+                model.moveItems(selected, it) {
+                    dialog = null
+                    picked = emptyList()
+                }
+            }
+        }
+        PlaceDialog.MovePlace -> if (place != null) {
+            MoveDialog(content.all, moving = place.id, current = place.parentId, allowTop = true, model, { open(null) }) {
+                model.movePlace(it) { dialog = null }
             }
         }
         null -> Unit
@@ -328,6 +396,9 @@ fun ItemRow(
     photo: ItemPhoto?,
     modifier: Modifier = Modifier,
     path: String? = null,
+    /** Null outside selection mode; otherwise whether this item is ticked. */
+    selected: Boolean? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) = ListItem(
     headlineContent = { Text(item.name) },
@@ -341,7 +412,8 @@ fun ItemRow(
         }
     },
     leadingContent = photo?.let { { SavedPhoto(repository, it, Modifier.size(56.dp)) } },
-    modifier = modifier.clickable(onClick = onClick),
+    trailingContent = selected?.let { ticked -> { Checkbox(ticked, null) } },
+    modifier = modifier.combinedClickable(onLongClick = onLongClick, onClick = onClick),
 )
 
 @Composable

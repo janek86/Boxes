@@ -57,7 +57,10 @@ fun errorText(e: Throwable): Int = when (e) {
 @StringRes
 fun serverErrorText(message: String): Int = when {
     "place_not_empty" in message -> R.string.error_place_not_empty
+    "place_cycle" in message -> R.string.error_place_cycle
+    // Before "place_missing", which it contains.
     "target_place_missing" in message -> R.string.error_place_missing
+    "item_missing" in message || "place_missing" in message -> R.string.error_moved_missing
     "invalid_credentials" in message || "Invalid login credentials" in message -> R.string.error_credentials
     "user_already_exists" in message || "already registered" in message -> R.string.error_user_exists
     else -> R.string.error_unknown

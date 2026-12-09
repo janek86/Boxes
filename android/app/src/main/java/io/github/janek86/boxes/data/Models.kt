@@ -135,6 +135,19 @@ data class NewPhoto(
 )
 
 @Serializable
+data class MoveItems(
+    @SerialName("item_ids") val itemIds: List<String>,
+    @SerialName("target_place") val targetPlace: String,
+)
+
+/** A null parent puts the place at the top of the house. */
+@Serializable
+data class MovePlace(
+    @SerialName("moved_place") val movedPlace: String,
+    @SerialName("target_parent") val targetParent: String?,
+)
+
+@Serializable
 data class Deletion(@SerialName("deleted_at") val deletedAt: String)
 
 @Serializable

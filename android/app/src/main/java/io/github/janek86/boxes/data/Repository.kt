@@ -122,6 +122,20 @@ class Repository(
         dao.savePlaces(listOf(row))
     }
 
+    /** All or nothing, checked by the server; the history entry is written in the same step. */
+    suspend fun moveItems(ids: List<String>, targetPlace: String) {
+        client.postgrest.rpc("move_items", MoveItems(ids, targetPlace))
+        val rows = client.from("items").select { filter { isIn("id", ids) } }.decodeList<Item>()
+        dao.saveItems(rows)
+    }
+
+    /** Moves a place with everything inside; the server refuses to put it inside itself. */
+    suspend fun movePlace(id: String, targetParent: String?) {
+        client.postgrest.rpc("move_place", MovePlace(id, targetParent))
+        val row = client.from("places").select { filter { eq("id", id) } }.decodeSingle<Place>()
+        dao.savePlaces(listOf(row))
+    }
+
     suspend fun deletePlace(id: String) {
         val row = client.from("places").update(Deletion(Instant.now().toString())) {
             select()
